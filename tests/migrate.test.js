@@ -1,0 +1,36 @@
+import mongoose from "mongoose";
+import { MongoMemoryServer } from "mongodb-memory-server";
+import assert from "node:assert/strict";
+import { runMigration } from "../utils/migrate.js";
+import LabOrder from "../models/LabOrder.js";
+import LabSlot from "../models/LabSlot.js";
+import User from "../models/User.js";
+import "../models/Wallet.js";
+
+const mongod = await MongoMemoryServer.create();
+await mongoose.connect(mongod.getUri());
+const id = () => new mongoose.Types.ObjectId();
+const patient = id(), doctor = id(), slot = id(), stale = id();
+await User.init();
+await User.collection.insertOne({ _id: patient, name: "A", email: "a@t.local", role: "patient", doctorId: doctor, phone: "01000000000" });
+await LabSlot.collection.insertMany([{ _id: slot, bookedCount: 0, date: "2027-01-01", time: "10:00", laboratoryId: id() }, { _id: stale, bookedCount: 5, date: "2027-01-02", time: "10:00", laboratoryId: id() }]);
+await LabOrder.collection.insertMany(Array.from({ length: 1500 }, () => ({ patientId: patient, slotId: slot, status: "pending", doctorId: null, beneficiaryId: null, beneficiaryName: "B", planSnapshot: { price: 800 }, financial: { price: 800, commissionRate: 0, labNet: 800 } })));
+// لقطات تاريخية بنسب مختلفة وأخرى ناقصة
+await LabOrder.collection.insertMany([{ commissionRate: 0.2, price: 500, labNet: 400 }, { commissionRate: 0.05, price: 900, labNet: 855 }, {}].map((financial) => ({ patientId: patient, slotId: stale, status: "cancelled", beneficiaryName: "A", planSnapshot: { price: 500 }, financial })));
+const snapshot = async () => JSON.stringify(await LabOrder.collection.find({}, { projection: { financial: 1 } }).sort({ _id: 1 }).toArray());
+const before = await snapshot();
+const changes = await runMigration();
+assert.equal(await snapshot(), before);
+assert.equal((await LabSlot.findById(slot)).bookedCount, 1500);
+assert.equal((await LabSlot.findById(stale)).bookedCount, 0);
+assert.equal(changes.ordersBeneficiaryLinked, 1500);
+assert.equal(await LabOrder.countDocuments({ doctorId: null }), 1503);
+await assert.rejects(User.collection.insertOne({ email: "b@t.local", phone: "01000000000" }), /E11000/);
+const state = async () => JSON.stringify(await Promise.all(["laborders", "labslots", "beneficiaries", "testresults", "wallets", "financialsettings"].map((c) => mongoose.connection.db.collection(c).find().sort({ _id: 1 }).toArray())));
+const afterFirst = await state();
+const again = await runMigration();
+assert.equal(await state(), afterFirst);
+assert.equal(again.slotsRecounted + again.beneficiariesCreated + again.ordersBeneficiaryLinked, 0);
+console.log("MIGRATE TEST PASSED");
+await mongoose.disconnect();
+await mongod.stop();

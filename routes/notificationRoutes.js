@@ -1,0 +1,11 @@
+import { Router } from 'express';
+import { protect } from '../middleware/auth.js';
+import { wrap } from '../utils/asyncHandler.js';
+import { attachIdParams } from '../utils/validate.js';
+import { listNotifications, readNotification } from '../controllers/notificationController.js';
+const router = Router();
+attachIdParams(router);
+router.use(protect);
+router.get('/', wrap(listNotifications));
+router.patch('/:id/read', wrap(readNotification));
+export default router;

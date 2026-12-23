@@ -1,0 +1,10 @@
+export { DashboardHome } from "./dashboard/DashboardHome";
+export { AdminUsers } from "./dashboard/AdminUsers";
+export { AssignPatients } from "./dashboard/AssignPatients";
+export { DoctorPatients } from "./dashboard/DoctorPatients";
+export { LabUpload } from "./dashboard/LabUpload";
+export { LabHistory } from "./dashboard/LabHistory";
+export { PatientResults } from "./dashboard/PatientResults";
+export { PatientProfile } from "./dashboard/PatientProfile";
+export { PatientNotes } from "./dashboard/PatientNotes";
+export { ChangePasswordPage } from "./dashboard/ChangePasswordPage";
