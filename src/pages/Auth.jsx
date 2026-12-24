@@ -14,6 +14,7 @@ export function Login() {
   const [form, setForm] = useState({ email: "", password: "", totpCode: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [needs2FA, setNeeds2FA] = useState(false);
   const { login } = useAuth();
   const nav = useNavigate();
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
@@ -25,6 +26,7 @@ export function Login() {
       await login(form);
       nav("/dashboard");
     } catch (err) {
+      if (err.response?.data?.requires2FA) setNeeds2FA(true);
       setError(err.response?.data?.message || "تعذر تسجيل الدخول");
     } finally {
       setBusy(false);
@@ -34,15 +36,16 @@ export function Login() {
     <AuthShell title="أهلاً بعودتك" desc="سجل الدخول للوصول إلى مساحتك الصحية">
       <Notice message={error} type="error" />
       <form onSubmit={submit}>
-        <Field icon={Mail} label="البريد الإلكتروني">
+        <Field icon={Mail} label="البريد الإلكتروني أو رقم الموبايل">
           <input
             className="form-control"
             name="email"
-            type="email"
+            type="text"
+            autoComplete="username"
             required
             value={form.email}
             onChange={change}
-            placeholder="name@example.com"
+            placeholder="name@example.com أو 01xxxxxxxxx"
           />
         </Field>
         <Field icon={LockKeyhole} label="كلمة المرور">
@@ -56,6 +59,19 @@ export function Login() {
             placeholder="أدخل كلمة المرور"
           />
         </Field>
+        {needs2FA && (
+          <Field icon={ShieldCheck} label="رمز التحقق بخطوتين">
+            <input
+              className="form-control"
+              name="totpCode"
+              autoComplete="one-time-code"
+              required
+              value={form.totpCode}
+              onChange={change}
+              placeholder="رمز التطبيق أو رمز الاسترداد"
+            />
+          </Field>
+        )}
         <div className="d-flex justify-content-end mb-2">
           <Link className="auth-switch" to="/forgot-password">
             نسيت كلمة السر؟
