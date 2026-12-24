@@ -72,6 +72,11 @@ app.use("/api/wallet", walletRoutes);
 app.use("/api/results", resultRoutes);
 app.use("/api/notifications", notificationRoutes);
 
+// الواجهة المبنية تُخدم من نفس الدومين (خدمة واحدة على Railway) — بعد كل مسارات API
+const dist = path.resolve(__dirname, "../frontend/dist");
+app.use(express.static(dist));
+app.get(/^(?!\/api(\/|$)).*/, (_req, res, next) => res.sendFile(path.join(dist, "index.html"), (e) => e && next()));
+
 app.use((err, _req, res, _next) => {
   if (err.name === "MulterError") {
     const message = err.code === "LIMIT_FILE_SIZE" ? "حجم الملف يتجاوز الحد المسموح (8MB)" : "تعذر استلام الملف، راجع نوعه وحجمه";
